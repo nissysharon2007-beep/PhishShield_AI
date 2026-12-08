@@ -1,0 +1,18 @@
+# Python environments & caches
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Raw large dataset files (downloaded via data/download_dataset.py)
+data/*.csv
+data/*.zip
+data/urls.json
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

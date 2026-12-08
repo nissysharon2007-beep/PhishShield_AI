@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PhishShield AI — Phishing Website Detection Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <h1>PhishShield <span class="accent">AI</span></h1>
+          <p class="subtitle">Random Forest URL Threat Intelligence &amp; Classification</p>
+        </div>
+      </div>
+
+      <div class="topbar-badges">
+        <span class="pill pill-safe" title="URLs are analyzed purely lexically/structurally without sending network traffic.">
+          <span class="dot dot-safe"></span> Zero-Visit Static Analysis
+        </span>
+        <span class="pill" id="model-status-pill">
+          <span class="dot" id="model-status-dot"></span>
+          <span id="model-status-text">Checking model...</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Navigation Tabs -->
+    <nav class="tab-bar" aria-label="Dashboard sections">
+      <button class="tab-btn active" data-tab="scanner">URL Threat Scanner</button>
+      <button class="tab-btn" data-tab="evaluation">Model Evaluation &amp; Metrics</button>
+      <button class="tab-btn" data-tab="history">Scan History <span class="count-badge" id="history-count">0</span></button>
+    </nav>
+
+    <!-- TAB 1: LIVE URL THREAT SCANNER -->
+    <section class="tab-panel active" id="tab-scanner">
+      <div class="card scanner-card">
+        <div class="card-header">
+          <div>
+            <h2>Static URL Phishing Analyzer</h2>
+            <p class="muted">Inspect any suspicious or legitimate URL using our 32-feature lexical &amp; structural pipeline. No outbound HTTP or DNS requests are ever made.</p>
+          </div>
+          <div class="mode-toggle" role="group" aria-label="Scan mode">
+            <button type="button" class="mode-btn active" id="mode-single-btn">Single URL</button>
+            <button type="button" class="mode-btn" id="mode-batch-btn">Batch Scan</button>
+          </div>
+        </div>
+
+        <!-- Single URL Form -->
+        <form id="single-scan-form" class="scan-form">
+          <div class="input-group">
+            <input
+              type="text"
+              id="url-input"
+              placeholder="Enter URL to analyze (e.g., https://www.github.com/login or http://192.168.1.5/paypal-verify.tk)"
+              autocomplete="off"
+              spellcheck="false"
+              required
+            />
+            <button type="submit" class="btn-primary" id="scan-submit-btn">
+              <span class="btn-label">Analyze URL</span>
+            </button>
+          </div>
+          <div class="preset-row">
+            <span class="muted small">Quick test samples:</span>
+            <button type="button" class="chip-btn" data-sample="https://www.wikipedia.org/wiki/Transport_Layer_Security">Legitimate Wiki URL</button>
+            <button type="button" class="chip-btn" data-sample="https://docs.python.org/3/library/urllib.parse.html">Legitimate Python Docs</button>
+            <button type="button" class="chip-btn" data-sample="http://secure-login.paypal-verify.tk:8443/auth//confirm?user=alice&token=123">Suspicious Obfuscated URL</button>
+            <button type="button" class="chip-btn" data-sample="http://198.51.100.42/signin/account-update/password">Raw IP Phishing Pattern</button>
+          </div>
+        </form>
+
+        <!-- Batch URL Form -->
+        <form id="batch-scan-form" class="scan-form hidden">
+          <textarea
+            id="batch-url-input"
+            rows="4"
+            placeholder="Paste up to 25 URLs (one per line)..."
+            spellcheck="false"
+          ></textarea>
+          <div class="batch-actions">
+            <span class="muted small">Each URL is evaluated independently via the shared static feature extractor.</span>
+            <button type="submit" class="btn-primary" id="batch-submit-btn">Run Batch Scan</button>
+          </div>
+        </form>
+
+        <div class="alert alert-error hidden" id="scan-error" role="alert"></div>
+      </div>
+
+      <!-- Single Scan Result Area -->
+      <div id="single-result-area" class="hidden">
+        <div class="grid-2 verdict-grid">
+          <!-- Verdict Summary -->
+          <div class="card verdict-card" id="verdict-card">
+            <div class="verdict-top">
+              <div>
+                <span class="eyebrow">Classification Verdict</span>
+                <div class="verdict-badge-row">
+                  <span class="verdict-badge" id="verdict-label">--</span>
+                  <span class="risk-pill" id="risk-level-pill">--</span>
+                </div>
+              </div>
+              <div class="confidence-box">
+                <span class="eyebrow">Model Confidence</span>
+                <strong class="mono-lg" id="confidence-value">--%</strong>
+              </div>
+            </div>
+
+            <div class="meter-block">
+              <div class="meter-labels">
+                <span>Phishing Probability</span>
+                <strong class="mono" id="phishing-prob-text">--%</strong>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="phishing-prob-bar" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="anatomy-grid">
+              <div class="anatomy-item">
+                <span class="eyebrow">Scheme</span>
+                <code id="parsed-scheme">--</code>
+              </div>
+              <div class="anatomy-item">
+                <span class="eyebrow">Hostname</span>
+                <code id="parsed-hostname">--</code>
+              </div>
+              <div class="anatomy-item">
+                <span class="eyebrow">Path</span>
+                <code id="parsed-path">--</code>
+              </div>
+              <div class="anatomy-item">
+                <span class="eyebrow">Query</span>
+                <code id="parsed-query">--</code>
+              </div>
+            </div>
+          </div>
+
+          <!-- Security Indicators -->
+          <div class="card">
+            <div class="card-header-compact">
+              <h3>Heuristic &amp; Structural Signals</h3>
+              <span class="muted small" id="indicator-count">0 signals</span>
+            </div>
+            <ul class="signal-list" id="signal-list"></ul>
+          </div>
+        </div>
+
+        <!-- Extracted 32 Features Table -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Extracted URL Feature Vector (32 Features)</h3>
+              <p class="muted small">Exact feature values passed to the Random Forest classifier.</p>
+            </div>
+            <div class="filter-row" id="category-filters">
+              <button type="button" class="filter-btn active" data-cat="All">All</button>
+              <button type="button" class="filter-btn" data-cat="Length">Length</button>
+              <button type="button" class="filter-btn" data-cat="Host">Host</button>
+              <button type="button" class="filter-btn" data-cat="Obfuscation">Obfuscation</button>
+              <button type="button" class="filter-btn" data-cat="Lexical">Lexical</button>
+              <button type="button" class="filter-btn" data-cat="Entropy">Entropy</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Feature</th>
+                  <th>Category</th>
+                  <th>Extracted Value</th>
+                  <th>Security Interpretation</th>
+                </tr>
+              </thead>
+              <tbody id="feature-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Batch Scan Results -->
+      <div id="batch-result-area" class="card hidden">
+        <div class="card-header-compact">
+          <h3>Batch Scan Results</h3>
+          <span class="muted small" id="batch-summary-text">0 URLs processed</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>URL</th>
+                <th>Verdict</th>
+                <th>Phishing Prob.</th>
+                <th>Confidence</th>
+                <th>Risk Level</th>
+              </tr>
+            </thead>
+            <tbody id="batch-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MODEL EVALUATION & METRICS -->
+    <section class="tab-panel" id="tab-evaluation">
+      <div class="alert alert-error hidden" id="metrics-error"></div>
+
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <span class="eyebrow">Test Accuracy</span>
+          <strong class="kpi-val mono" id="metric-accuracy">--</strong>
+          <span class="muted small">Overall correct predictions</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="eyebrow">Precision (Phishing)</span>
+          <strong class="kpi-val mono" id="metric-precision">--</strong>
+          <span class="muted small">TP / (TP + FP)</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="eyebrow">Recall (Phishing)</span>
+          <strong class="kpi-val mono" id="metric-recall">--</strong>
+          <span class="muted small">TP / (TP + FN)</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="eyebrow">F1-Score (Phishing)</span>
+          <strong class="kpi-val mono" id="metric-f1">--</strong>
+          <span class="muted small">Harmonic mean of P &amp; R</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="eyebrow">ROC-AUC Score</span>
+          <strong class="kpi-val mono" id="metric-roc">--</strong>
+          <span class="muted small">Probability ranking quality</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Confusion Matrix & Per-Class Report -->
+        <div class="card">
+          <div class="card-header-compact">
+            <h3>Held-Out Test Confusion Matrix</h3>
+            <span class="muted small" id="test-split-label">--</span>
+          </div>
+          <div class="cm-grid">
+            <div class="cm-corner"></div>
+            <div class="cm-col-head">Predicted: Legitimate</div>
+            <div class="cm-col-head">Predicted: Phishing</div>
+
+            <div class="cm-row-head">Actual: Legitimate</div>
+            <div class="cm-cell cm-tn">
+              <span class="cm-tag">True Negative (TN)</span>
+              <strong class="mono" id="cm-tn">--</strong>
+            </div>
+            <div class="cm-cell cm-fp">
+              <span class="cm-tag">False Positive (FP)</span>
+              <strong class="mono" id="cm-fp">--</strong>
+            </div>
+
+            <div class="cm-row-head">Actual: Phishing</div>
+            <div class="cm-cell cm-fn">
+              <span class="cm-tag">False Negative (FN)</span>
+              <strong class="mono" id="cm-fn">--</strong>
+            </div>
+            <div class="cm-cell cm-tp">
+              <span class="cm-tag">True Positive (TP)</span>
+              <strong class="mono" id="cm-tp">--</strong>
+            </div>
+          </div>
+
+          <h4 class="sub-heading">Per-Class Evaluation Report</h4>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Class</th>
+                  <th>Precision</th>
+                  <th>Recall</th>
+                  <th>F1-Score</th>
+                  <th>Support</th>
+                </tr>
+              </thead>
+              <tbody id="per-class-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Top Feature Importances -->
+        <div class="card">
+          <div class="card-header-compact">
+            <h3>Top Random Forest Feature Importances</h3>
+            <span class="muted small">Gini impurity reduction</span>
+          </div>
+          <div class="importance-list" id="importance-list"></div>
+        </div>
+      </div>
+
+      <!-- Dataset & Model Provenance -->
+      <div class="card">
+        <div class="card-header-compact">
+          <h3>Dataset Provenance &amp; Training Pipeline Integrity</h3>
+          <span class="pill pill-safe" id="trained-at-pill">--</span>
+        </div>
+        <div class="provenance-grid" id="provenance-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SCAN HISTORY -->
+    <section class="tab-panel" id="tab-history">
+      <div class="card">
+        <div class="card-header-compact">
+          <div>
+            <h3>Local Session Scan History</h3>
+            <p class="muted small">Stored locally in your browser. Click any entry to re-run analysis.</p>
+          </div>
+          <button type="button" class="btn-secondary" id="clear-history-btn">Clear History</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>URL</th>
+                <th>Verdict</th>
+                <th>Phishing Prob.</th>
+                <th>Risk Level</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="history-table-body">
+              <tr><td colspan="6" class="muted center-cell">No scans recorded yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    <span>PhishShield AI &middot; B.Tech Cybersecurity Project &middot; Scikit-Learn Random Forest + Flask</span>
+    <span>Shared Feature Pipeline: <code>ml/feature_extractor.py</code></span>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

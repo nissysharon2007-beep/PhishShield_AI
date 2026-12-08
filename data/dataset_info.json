@@ -1,0 +1,33 @@
+{
+  "dataset_name": "UCI PhiUSIIL + HuggingFace Phishing URL Corpus",
+  "source": "UCI ML Repository (ID: 967) & HuggingFace (ealvaradob/phishing-dataset)",
+  "sha256": "a236549cd369cd80bd478ff8e1779cbf44c58d5c3f79f7a51a1adbed7d06d1c6",
+  "sources": [
+    {
+      "name": "PhiUSIIL Phishing URL Dataset",
+      "source": "UCI Machine Learning Repository (Dataset ID: 967)",
+      "source_url": "https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset",
+      "filename": "PhiUSIIL_Phishing_URL_Dataset.csv",
+      "sha256": "a236549cd369cd80bd478ff8e1779cbf44c58d5c3f79f7a51a1adbed7d06d1c6",
+      "total_rows": 235795,
+      "raw_label_counts": {
+        "1": 134850,
+        "0": 100945
+      },
+      "label_convention": "1 = Legitimate, 0 = Phishing"
+    },
+    {
+      "name": "ealvaradob/phishing-dataset (urls.json)",
+      "source": "Hugging Face Datasets",
+      "source_url": "https://huggingface.co/datasets/ealvaradob/phishing-dataset",
+      "filename": "urls.json",
+      "sha256": "32cfba42892c915b041a3f0ca6ffd0f484b2590c4c2ca91b13d3ea1330b2c9bd",
+      "total_rows": 835697,
+      "raw_label_counts": {
+        "0": 444933,
+        "1": 390764
+      },
+      "label_convention": "0 = Legitimate, 1 = Phishing"
+    }
+  ]
+}
